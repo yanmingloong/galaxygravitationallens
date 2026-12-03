@@ -10,6 +10,7 @@
 
 ### 新增
 
+- **`tools/` 下的路径闸门**（2026-12-04）：四个只依赖标准库的脚本，把"不写死路径"变成可执行判据。`check_paths.py`（A/B/C 三类规则，`--baseline` 支持渐进采用，`.pathignore` 与行内 `# path-ok` 两层豁免，`#SBATCH` 行豁免并单独计数）、`path_debt_report.py`（把 A 类命中分成 S1–S9 批次并导出 CSV 工作单）、`path_rewrite.py`（默认 dry-run 改写成 `P("rel")` 或 `EXPR / "rel"`，保留尾斜杠、合并跨行字面量、改完自动编译与体检）、`check_names.py`（静态查模块级"先用后绑定"，即 `py_compile` 看不见的 `NameError`）。产生于清理一个 47 GB 研究项目里 579 处硬编码路径的过程；`--root` 使其可用于任意目录树。测试：`tests/test_path_guards.py`（10 项）。
 - **光谱示例：从 SDSS 谱量透镜 `σ` 与 `[M/H]`**（2026-12-03）：
 - **`data_pipeline/spectra` 落地**（2026-12-03）：SDSS 单光纤路线不再只是一个规划中的空目录。`read_sdss_spec`（位掩码 + 真空→空气）、`measure_sigma`（全谱 pPXF，总弥散口径）、`measure_population`（Lick 指数，模板卷积到对象自身弥散；`χ²/指数 > 50` 判失败 → NaN + 原因），以及 `measure_lens()` 直接返回一行可写 CSV 的结果。方法仍在外部的光谱能力层（`SPECTROSCOPY_ROOT`），本包只负责读数据与套闸门。`examples/spectra_lens_sigma.py` 改为调用该模块的薄 CLI。
 - **顶层 import 改成惰性**（2026-12-03）：`galaxylens/__init__.py` 用 PEP 562 的 `__getattr__` 解析公开名，`import galaxylens.data_pipeline.spectra` 不再连带加载 pandas/autolens/mock_pipeline。数据生产层现在只需 numpy + astropy + ppxf。

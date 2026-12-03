@@ -1,0 +1,112 @@
+"""Tests for tools/ path guards (stdlib only, no project deps).
+
+Run: python -m pytest tests/test_path_guards.py -q
+"""
+from __future__ import annotations
+
+import importlib.util
+import os
+import subprocess
+import sys
+import textwrap
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS = os.path.join(ROOT, "tools")
+
+
+def _load(name):
+    spec = importlib.util.spec_from_file_location(name, os.path.join(TOOLS, name + ".py"))
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod          # path_rewrite imports path_debt_report by name
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_check_names_used_before_binding(tmp_path):
+    cn = _load("check_names")
+    bad = tmp_path / "bad.py"
+    bad.write_text("X = P('a')\nimport os\nfrom projroot import P\n", encoding="utf-8")
+    found = cn.check_file(str(bad))
+    assert [f["kind"] for f in found] == ["used-before-bind"]
+    assert found[0]["name"] == "P"
+
+
+def test_check_names_ignores_function_local_and_comprehension(tmp_path):
+    cn = _load("check_names")
+    ok = tmp_path / "ok.py"
+    ok.write_text(textwrap.dedent("""
+        def f():
+            import sys
+            return sys
+
+        d = {f"{a}/{b}": 1 for a in [1] for b in [2]}
+        print(f)
+    """), encoding="utf-8")
+    assert cn.check_file(str(ok)) == []
+
+
+def test_check_names_flags_module_level_unbound(tmp_path):
+    cn = _load("check_names")
+    bad = tmp_path / "bad2.py"
+    bad.write_text("def g():\n    import os\nprint(os.sep)\n", encoding="utf-8")
+    assert [f["kind"] for f in cn.check_file(str(bad))] == ["unbound"]
+
+
+def test_check_paths_flags_hardcoded_path(tmp_path):
+    proj = tmp_path / "proj"
+    (proj / "pkg").mkdir(parents=True)
+    (proj / "pkg" / "bad.py").write_text("BASE = '/mnt/d/somewhere/data'\n", encoding="utf-8")
+    r = subprocess.run([sys.executable, os.path.join(TOOLS, "check_paths.py"), "--root", str(proj)],
+                       capture_output=True, text=True)
+    assert r.returncode == 1
+    assert "ERROR" in r.stdout
+
+
+def test_check_paths_sbatch_is_exempt_but_reported(tmp_path):
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "run.slurm").write_text(
+        "#!/bin/bash\n#SBATCH --output=/home/u/out/%j.out\necho hi\n", encoding="utf-8")
+    r = subprocess.run([sys.executable, os.path.join(TOOLS, "check_paths.py"), "--root", str(proj)],
+                       capture_output=True, text=True)
+    assert r.returncode == 0
+    assert "#SBATCH" in r.stdout           # 豁免是可见的，不是静默跳过
+
+
+def test_check_paths_pathignore_and_inline_exemption(tmp_path):
+    proj = tmp_path / "proj"
+    (proj / "vendor").mkdir(parents=True)
+    (proj / "vendor" / "v.py").write_text("X = '/mnt/d/v'\n", encoding="utf-8")
+    (proj / "mine.py").write_text("Y = '/mnt/d/y'  # path-ok: 示例\n", encoding="utf-8")
+    (proj / ".pathignore").write_text("vendor/**   # 第三方原样拷贝\n", encoding="utf-8")
+    r = subprocess.run([sys.executable, os.path.join(TOOLS, "check_paths.py"), "--root", str(proj)],
+                       capture_output=True, text=True)
+    assert r.returncode == 0
+    assert "跳过 1 个文件" in r.stdout
+
+
+def test_path_rewrite_keeps_trailing_slash():
+    pr = _load("path_rewrite")
+    out, changes = pr.rewrite_text('base = "ROOTDIR/DiskLenses/"\n', base="ROOTDIR", expr="P")
+    assert 'str(P("DiskLenses")) + "/"' in out
+    assert len(changes) == 1
+
+
+def test_path_rewrite_merges_multiline_concatenation():
+    pr = _load("path_rewrite")
+    src = 'CSV = ("ROOTDIR/a/b/"\n       "c.csv")\n'
+    out, _ = pr.rewrite_text(src, base="ROOTDIR", expr="P")
+    assert 'P("a/b/c.csv")' in out
+
+
+def test_path_rewrite_custom_expr():
+    pr = _load("path_rewrite")
+    out, _ = pr.rewrite_text('OUT = Path("/home/u/x/y")\n', base="/home/u", expr="CLUSTER_HOME")
+    assert '(CLUSTER_HOME / "x/y")' in out
+    compile(out, "<t>", "exec")
+
+
+def test_bootstrap_order_detects_late_import():
+    pr = _load("path_rewrite")
+    assert pr.bootstrap_order('x = P("a")\nfrom projroot import P\n') == (2, 1, "P")
+    assert pr.bootstrap_order('from projroot import P\nx = P("a")\n') is None

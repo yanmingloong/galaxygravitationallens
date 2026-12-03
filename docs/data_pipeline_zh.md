@@ -147,5 +147,49 @@ print(f"产物目录: {out}")
 | `TINYTIM_GRID_BASE` | TinyTim Massey 栅格 | 否 |
 | `TINYTIM_BIN` | TinyTim 可执行目录 | 否 |
 | `TINYTIM_BREATHING_CSV` | HST 呼吸模型 CSV | 否 |
+| `SPECTROSCOPY_ROOT` | 光谱能力层检出目录（仅 spectra/ 用） | 否 |
+| `GALAXYLENS_TEST_SPECTRA` | 选项制测试用的 SDSS 谱目录 | 否 |
 
 透镜参数从 `configs/{disk,slacs}/*.yaml` 加载，由 `galaxylens.config.loader.load_lens_config()` 加载为 `LensConfig` dataclass。
+
+
+## 9. 光谱：从 SDSS 单光纤谱量 σ 与 [M/H]
+
+`spectra/` 读标准 SDSS `spec-*.fits`，返回动力学建模要用的两个量。方法本身来自**外部的光谱能力层**
+（独立研究项目）；本模块只负责读数据、套掩码、调用能力层。用 `SPECTROSCOPY_ROOT`（或 `root=`）指定，
+代码里没有任何硬编码路径。
+
+```python
+from galaxylens.data_pipeline.spectra import read_sdss_spec, measure_lens
+
+spec = read_sdss_spec("J0841+3824_sdss.fits")
+row = measure_lens(spec)
+row["sigma_tot"], row["mh"], row["verdict"]   # 224.4, 0.14, 'not_usable'
+```
+
+| 项 | 约定 |
+|---|---|
+| 波长 | SDSS 自 DR9 起是真空波长；读入时一次性转空气（Lick 波段与 SSP 库是空气波长） |
+| 掩码 | 位 `1|2|4|8|16|32|64`（无插板/坏迹/坏平场/坏弧线/无天光/redmonster/boss）+ `ivar <= 0` |
+| σ | 全谱 pPXF，20 km/s 对数波长网格；报**总弥散**（与 SDSS `VDISP` 同口径），扣 LSF 的值另存 `sigma_intr` |
+| [M/H] | Lick 指数：数据侧与模板侧都卷积到对象自身总弥散后测量；零点 +0.03 dex、散布 0.19 |
+| [M/H] 回落 | S/N < 10 或未覆盖 4211–5363 Å 时，能力层判 `full_spectrum`（零点 +0.19 dex），行内记录所用路线 |
+| α/Fe | **不报**（S/N 10–30 下未被约束）；只留 `alpha_reference` 备查 |
+| 失败 | 好像元不足、波段缺失、`χ²/指数 > 50` 一律置 NaN 并写原因，绝不给数 |
+
+`measure_lens()` 返回一行扁平字典（`ok`、`reason`、`verdict`、`mh_route`、`mh`、`sigma_tot`、
+`sigma_intr`、`chi2_pPXF`、`chi2_index`、`mgb`、`fe5270`、`alpha_reference` 等），可直接写 CSV。
+目录级的命令行驱动在 `examples/spectra_lens_sigma.py`。
+
+**验证**（11 个 SWELLS 盘透镜对文献，总弥散口径）：中位 **+2.2%**、散布 **6.4%**、秩相关 **+0.81**。
+金属丰度零点 **+0.03 dex**、40 条 SDSS 谱上散布 0.19。两者都不是单对象保证——单对象 σ 散布约 6.5%。
+
+测试：`tests/test_spectra_pipeline.py` 是选项制的——设 `GALAXYLENS_TEST_SPECTRA`（含
+`J0841+3824_sdss.fits` 的目录）与 `SPECTROSCOPY_ROOT`，再跑
+`pytest tests/test_spectra_pipeline.py -v`；没设时数据用例跳过、约定/接口用例照跑。
+
+### 为什么顶层 import 改成惰性
+
+`galaxylens/__init__.py` 用 PEP 562 的 `__getattr__` 解析公开名，因此
+`import galaxylens.data_pipeline.spectra` **不会**连带加载 pandas、autolens 与 mock pipeline。
+数据生产层因此能在轻量环境（numpy + astropy + ppxf）里用，这正是把 `data_pipeline` 与 `lensfit` 分开的意义。

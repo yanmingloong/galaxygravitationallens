@@ -10,7 +10,12 @@
 
 ### 新增
 
-- **光谱示例：从 SDSS 谱量透镜 `σ` 与 `[M/H]`**（2026-12-03）：`examples/spectra_lens_sigma.py` 演示如何调用（外部的）光谱能力层，产出动力学建模要用的两个量。`σ` 报**总弥散**口径（与 SDSS `VDISP` 同口径）；在 11 个 SWELLS 盘透镜上对文献验证：中位 **+2.2%**、散布 **6.4%**、秩相关 **+0.81**。`[M/H]` 用 Lick 指数（零点 **+0.03** dex、散布 0.19），并带数据质量闸门（`χ²/指数 > 50` 即不给数）。`<α/Fe>` **故意不报**：单条 SDSS 谱在 S/N 10–30 下未被约束（全谱与指数两条路都测过）。路径一律来自 `--spec-root` / `SPECTROSCOPY_ROOT`，不写死本机路径。`.gitignore` 增加 `*.tar` / `*.jpg` / `*.tbl`，防止原始科研数据进入软件包仓库。
+- **光谱示例：从 SDSS 谱量透镜 `σ` 与 `[M/H]`**（2026-12-03）：
+- **`data_pipeline/spectra` 落地**（2026-12-03）：SDSS 单光纤路线不再只是一个规划中的空目录。`read_sdss_spec`（位掩码 + 真空→空气）、`measure_sigma`（全谱 pPXF，总弥散口径）、`measure_population`（Lick 指数，模板卷积到对象自身弥散；`χ²/指数 > 50` 判失败 → NaN + 原因），以及 `measure_lens()` 直接返回一行可写 CSV 的结果。方法仍在外部的光谱能力层（`SPECTROSCOPY_ROOT`），本包只负责读数据与套闸门。`examples/spectra_lens_sigma.py` 改为调用该模块的薄 CLI。
+- **顶层 import 改成惰性**（2026-12-03）：`galaxylens/__init__.py` 用 PEP 562 的 `__getattr__` 解析公开名，`import galaxylens.data_pipeline.spectra` 不再连带加载 pandas/autolens/mock_pipeline。数据生产层现在只需 numpy + astropy + ppxf。
+- **新增 `spectra` 可选依赖**（2026-12-03）：`pip install galaxylens[spectra]` 安装 ppxf。
+- **选项制光谱测试**（2026-12-03）：`tests/test_spectra_pipeline.py` 共 10 项（约定与接口守则始终运行；J0841 回归需 `GALAXYLENS_TEST_SPECTRA` 与 `SPECTROSCOPY_ROOT`）。回归钉住 σ_tot = 224.4 ± 4 km/s、[M/H] = +0.14 ± 0.03 dex，即与样本层那次运行逐位一致。
+`examples/spectra_lens_sigma.py` 演示如何调用（外部的）光谱能力层，产出动力学建模要用的两个量。`σ` 报**总弥散**口径（与 SDSS `VDISP` 同口径）；在 11 个 SWELLS 盘透镜上对文献验证：中位 **+2.2%**、散布 **6.4%**、秩相关 **+0.81**。`[M/H]` 用 Lick 指数（零点 **+0.03** dex、散布 0.19），并带数据质量闸门（`χ²/指数 > 50` 即不给数）。`<α/Fe>` **故意不报**：单条 SDSS 谱在 S/N 10–30 下未被约束（全谱与指数两条路都测过）。路径一律来自 `--spec-root` / `SPECTROSCOPY_ROOT`，不写死本机路径。`.gitignore` 增加 `*.tar` / `*.jpg` / `*.tbl`，防止原始科研数据进入软件包仓库。
 
 - **发布打磨 + alpha 状态**（2026-11-04）：状态由 pre-alpha 升为 alpha（README 中英 + pyproject classifier）。新增 `CITATION.cff`（引用文件格式）、`[project.urls]`（Homepage / Repository / Bug Tracker），README 加 License + Python 徽章。参考文献补齐三篇工具引用——SExtractor（Bertin & Arnouts 1996）、TinyTim（Krist, Hook & Stoehr 2011）、Nautilus（Lange 2023）——并新增「软件与 AI 工具」分组（Hermes Agent / DeepSeek-V4-Flash）。AI 使用说明移到参考文献前，工具与大模型名加粗，模型名统一为 DeepSeek-V4-Flash。README 新增双托管（Gitee + GitHub）说明。
 

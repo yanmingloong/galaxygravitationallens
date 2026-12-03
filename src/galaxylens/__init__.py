@@ -8,25 +8,32 @@ Usage::
     cfg = gl.load_config("configs/fit/j2141_barnabe.yaml")
     result = gl.fit(cfg)
     print(result.beta_z, result.m_star, result.f_dm(2.2 * cfg.pipeline.geometry.rd_arcsec))
+
+Public names are resolved lazily (PEP 562).  Importing a light subpackage -- e.g.
+``galaxylens.data_pipeline.spectra`` -- therefore does not drag in pandas, autolens or the
+mock pipeline; those load the first time one of their names is used.
 """
 
 from __future__ import annotations
 
-from galaxylens.api import (
-    Pipeline,
-    Stage,
-    analyze,
-    fit,
-    fit_mein,
-    fit_positions,
-    identify,
-    identify_from_image,
-    load_config,
-    load_dataset,
-)
-from galaxylens.mock_pipeline import build_mock_pipeline as mock
+from typing import Any
 
 __version__ = "0.1.0"
+
+#: Public name -> subpackage that provides it.
+_LAZY = {
+    "Pipeline": "api",
+    "Stage": "api",
+    "analyze": "api",
+    "fit": "api",
+    "fit_mein": "api",
+    "fit_positions": "api",
+    "identify": "api",
+    "identify_from_image": "api",
+    "load_config": "api",
+    "load_dataset": "api",
+    "mock": "mock_pipeline",
+}
 
 __all__ = [
     "fit",
@@ -42,3 +49,19 @@ __all__ = [
     "Stage",
     "__version__",
 ]
+
+
+def __getattr__(name: str) -> Any:
+    """Import a public name from its subpackage on first access."""
+    if name in _LAZY:
+        import importlib
+
+        module = importlib.import_module("galaxylens." + _LAZY[name])
+        value = getattr(module, "build_mock_pipeline" if name == "mock" else name)
+        globals()[name] = value
+        return value
+    raise AttributeError("module %r has no attribute %r" % (__name__, name))
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(_LAZY))

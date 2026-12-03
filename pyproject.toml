@@ -37,6 +37,7 @@ dependencies = [
 data = ["photutils", "regions"]
 lens = ["autolens", "autofit", "nautilus-sampler"]
 dynamics = ["agama", "mgefit", "jampy"]
+spectra = ["ppxf"]            # sigma / [M/H] from SDSS spectra (needs SPECTROSCOPY_ROOT)
 dev = ["pytest", "pytest-cov"]
 
 [tool.setuptools.packages.find]

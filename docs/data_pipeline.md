@@ -147,5 +147,55 @@ print(f"Product directory: {out}")
 | `TINYTIM_GRID_BASE` | TinyTim Massey grid | No |
 | `TINYTIM_BIN` | TinyTim executable directory | No |
 | `TINYTIM_BREATHING_CSV` | HST breathing model CSV | No |
+| `SPECTROSCOPY_ROOT` | spectroscopy capability layer checkout (spectra/ only) | No |
+| `GALAXYLENS_TEST_SPECTRA` | directory of SDSS spectra for the opt-in tests | No |
 
 Lens parameters are loaded from `configs/{disk,slacs}/*.yaml` by `galaxylens.config.loader.load_lens_config()` into a `LensConfig` dataclass.
+
+
+## 9. Spectra: sigma and [M/H] from SDSS single-fibre spectra
+
+`spectra/` reads standard SDSS `spec-*.fits` files and returns the two numbers the dynamical
+models consume. The fitting methods come from the **external spectroscopy capability layer**
+(a separate research project); this module only knows how to read the data, apply the mask, and
+call that layer. Set `SPECTROSCOPY_ROOT` (or pass `root=`) — nothing is hard-coded.
+
+```python
+from galaxylens.data_pipeline.spectra import read_sdss_spec, measure_lens
+
+spec = read_sdss_spec("J0841+3824_sdss.fits")
+row = measure_lens(spec)
+row["sigma_tot"], row["mh"], row["verdict"]   # 224.4, 0.14, 'not_usable'
+```
+
+| Item | Convention |
+|---|---|
+| Wavelength | SDSS is vacuum from DR9 on; converted to air once at read time (Lick bandpasses and the SSP libraries are air) |
+| Mask | bits `1|2|4|8|16|32|64` (no plug / bad trace / flat / arc / no sky / redmonster / boss) plus `ivar <= 0` |
+| sigma | full-spectrum pPXF on a 20 km/s log-lambda grid, quoted as the **total** dispersion so it matches SDSS `VDISP`; the LSF-corrected value is `sigma_intr` |
+| [M/H] | Lick indices measured on the data and on templates broadened to the object's own total dispersion; zero point +0.03 dex, scatter 0.19 |
+| [M/H] fallback | when S/N < 10 or the 4211-5363 A bandpasses are not covered, the capability layer returns `full_spectrum` (zero point +0.19 dex) and the row records the route |
+| alpha/Fe | **not reported** (unconstrained at S/N 10-30); carried as `alpha_reference` for bookkeeping only |
+| Failure | too few good pixels, missing bandpasses or `chi2/index > 50` give NaN plus a reason, never a number |
+
+`measure_lens()` returns one flat row (`ok`, `reason`, `verdict`, `mh_route`, `mh`, `sigma_tot`,
+`sigma_intr`, `chi2_pPXF`, `chi2_index`, `mgb`, `fe5270`, `alpha_reference`, ...) that can be
+written straight to CSV. A command-line driver over a directory of spectra lives in
+`examples/spectra_lens_sigma.py`.
+
+**Validation** (11 SWELLS disk lenses vs the literature, total-dispersion convention): median
+**+2.2%**, scatter **6.4%**, rank correlation **+0.81**. Metallicity zero point **+0.03 dex**,
+scatter 0.19 on 40 SDSS spectra. Neither number should be read as a per-object guarantee: single
+objects scatter by ~6.5% in sigma.
+
+Tests: `tests/test_spectra_pipeline.py` is opt-in — set `GALAXYLENS_TEST_SPECTRA` (a directory
+containing `J0841+3824_sdss.fits`) and `SPECTROSCOPY_ROOT`, then
+`pytest tests/test_spectra_pipeline.py -v`. Without them the data-driven cases skip and the
+convention/API cases still run.
+
+### Why the top-level import is lazy
+
+`galaxylens/__init__.py` resolves its public names through PEP 562 `__getattr__`, so importing
+`galaxylens.data_pipeline.spectra` does **not** load pandas, autolens or the mock pipeline. That
+keeps the data-production layer usable in a light environment (numpy + astropy + ppxf), which is
+the whole point of separating `data_pipeline` from `lensfit`.

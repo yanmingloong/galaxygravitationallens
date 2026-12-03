@@ -10,6 +10,8 @@
 
 ### 新增
 
+- **光谱示例：从 SDSS 谱量透镜 `σ` 与 `[M/H]`**（2026-12-03）：`examples/spectra_lens_sigma.py` 演示如何调用（外部的）光谱能力层，产出动力学建模要用的两个量。`σ` 报**总弥散**口径（与 SDSS `VDISP` 同口径）；在 11 个 SWELLS 盘透镜上对文献验证：中位 **+2.2%**、散布 **6.4%**、秩相关 **+0.81**。`[M/H]` 用 Lick 指数（零点 **+0.03** dex、散布 0.19），并带数据质量闸门（`χ²/指数 > 50` 即不给数）。`<α/Fe>` **故意不报**：单条 SDSS 谱在 S/N 10–30 下未被约束（全谱与指数两条路都测过）。路径一律来自 `--spec-root` / `SPECTROSCOPY_ROOT`，不写死本机路径。`.gitignore` 增加 `*.tar` / `*.jpg` / `*.tbl`，防止原始科研数据进入软件包仓库。
+
 - **发布打磨 + alpha 状态**（2026-11-04）：状态由 pre-alpha 升为 alpha（README 中英 + pyproject classifier）。新增 `CITATION.cff`（引用文件格式）、`[project.urls]`（Homepage / Repository / Bug Tracker），README 加 License + Python 徽章。参考文献补齐三篇工具引用——SExtractor（Bertin & Arnouts 1996）、TinyTim（Krist, Hook & Stoehr 2011）、Nautilus（Lange 2023）——并新增「软件与 AI 工具」分组（Hermes Agent / DeepSeek-V4-Flash）。AI 使用说明移到参考文献前，工具与大模型名加粗，模型名统一为 DeepSeek-V4-Flash。README 新增双托管（Gitee + GitHub）说明。
 
 - **编排层：`Pipeline` + `Stage`、`gl.analyze` 与 `gl.mock`**（2026-11-03）：在可插拔组件之上加一层薄编排（自动模式），`api.pipeline` 提供 `Stage`（单个命名组件调用）+ `Pipeline`（有序步骤共享 `ctx` 字典），`run(start/stop/only)` 支持全自动/部分/区间运行；每步仍可独立调用（人工模式）。`api.analysis.analyze`（暴露为 `gl.analyze`）是一键拟合后分析：六质量参数加权后验、派生量（βz / M* / median 参数处 f_dm / θ_E / γ_tot）、先验贴边检查（2.5/97.5% 是否落进边界 1% 内）、corner 图。`mock_pipeline.orchestrate.build_mock_pipeline`（暴露为 `gl.mock`）把 mock 闭合链 select → pick → truth → render → make_arc → mock_fit → closure 串成 `Pipeline`，每步薄包装现有 `selection`/`skirt`/`lensing`/`validation` 模块并带清晰前置检查（重步骤需 TNG 数据 + SKIRT 二进制）。回归：verify_pipeline、verify_mock_orchestrate。注意：`analyze` 的 f_dm 用 median 参数算一次，不用 `Result.f_dm` 的 O(N) 逐样本循环（后者每样本重做晕 MGE 拟合，几千样本要几分钟）。

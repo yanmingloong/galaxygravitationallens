@@ -41,3 +41,10 @@ Thumbs.db
 
 # Internal exploration archives (not part of the reusable library)
 _archive/
+
+# Raw research data must never enter the package repo (tarballs/preview/mask tables too)
+*.tar
+*.tar.gz
+*.jpg
+*.jpeg
+*.tbl

@@ -48,6 +48,11 @@ Re-run the MF mock with the B9 improvements. Fork to resolve first:
 
 ## Data pipeline pending
 
-- `data_pipeline/spectra`: DEIMOS reduction + pPXF extraction not yet in place
-  (reduction + pPXF scripts and E-MILES templates are user-provided).
+- `data_pipeline/spectra`: DEIMOS reduction still not in place (needs ~6.6 GB peak, OOM on a
+  7.6 GB WSL box; run on a cluster). **SDSS single-fibre route is now demonstrated** in
+  `examples/spectra_lens_sigma.py`: sigma (total-dispersion convention, validated against the
+  literature on 11 SWELLS disk lenses: median +2.2%, scatter 6.4%, rank correlation +0.81) and
+  [M/H] (Lick indices, zero point +0.03 dex). `<alpha/Fe>` is intentionally not reported: on
+  single SDSS spectra at S/N 10-30 it is unconstrained. Templates come from the spectroscopy
+  capability layer, not from this repo.
 - `data_pipeline/other_obs`: empty.

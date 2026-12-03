@@ -16,6 +16,7 @@ data_pipeline/
 │   ├── output/     # 输出（FITS 写入 / 诊断图 / 日志 / 质量评估）
 │   └── preprocess_master.py  # 主流程调度 + CLI
 ├── spectra/        # 光谱管线（规划中：SDSS / KCWI / DEIMOS）
+│                   #   σ + [M/H] 示例：examples/spectra_lens_sigma.py
 └── other_obs/      # 其他观测（规划中：NIRC2 K'-band 等）
 ```
 

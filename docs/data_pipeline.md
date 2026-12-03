@@ -16,6 +16,7 @@ data_pipeline/
 │   ├── output/     # output (FITS writing / diagnostic plots / logs / quality assessment)
 │   └── preprocess_master.py  # main flow scheduling + CLI
 ├── spectra/        # spectral pipeline (planned: SDSS / KCWI / DEIMOS)
+│                   #   sigma + [M/H] example: examples/spectra_lens_sigma.py
 └── other_obs/      # other observations (planned: NIRC2 K'-band etc.)
 ```
 

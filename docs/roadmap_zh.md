@@ -41,5 +41,8 @@ truth（particles/fdm/anisotropy/halo）、validation（closure 等）、弧合�
 
 ## 数据管线待扩展
 
-- `data_pipeline/spectra`：DEIMOS 归约 + pPXF 提取尚未就位（归约 + pPXF 脚本与 E-MILES 模板由使用者自备）。
+- `data_pipeline/spectra`：DEIMOS 归约仍未就位（峰值内存约 6.6 GB，7.6 GB 的 WSL 上会被 OOM，需上集群）。
+  **SDSS 单光纤路线已有示例**：`examples/spectra_lens_sigma.py`——σ（总弥散口径；在 11 个 SWELLS
+  盘透镜上对文献中位 +2.2%、散布 6.4%、秩相关 +0.81）与 [M/H]（Lick 指数，零点 +0.03 dex）。
+  `<α/Fe>` 故意不报：单条 SDSS 谱在 S/N 10–30 下未被约束。模板来自光谱能力层，不在本仓库内。
 - `data_pipeline/other_obs`：空。

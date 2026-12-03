@@ -177,6 +177,7 @@ row["sigma_tot"], row["mh"], row["verdict"]   # 224.4, 0.14, 'not_usable'
 | [M/H] fallback | when S/N < 10 or the 4211-5363 A bandpasses are not covered, the capability layer returns `full_spectrum` (zero point +0.19 dex) and the row records the route |
 | alpha/Fe | **not reported** (unconstrained at S/N 10-30); carried as `alpha_reference` for bookkeeping only |
 | Failure | too few good pixels, missing bandpasses or `chi2/index > 50` give NaN plus a reason, never a number |
+| `verdict` vs `ok` | `verdict` is the capability layer's answer to *"can I do the full analysis"* (it wants rest-frame 3850-7300 A, i.e. H-alpha). On SDSS single-fibre lens spectra the red end is usually flagged `NOSKY`, so `verdict` reads `not_usable` while sigma and [M/H] are still fine. `ok` answers *"did these two numbers pass their own gates"*. `gate_blocker` carries the reason text. |
 
 `measure_lens()` returns one flat row (`ok`, `reason`, `verdict`, `mh_route`, `mh`, `sigma_tot`,
 `sigma_intr`, `chi2_pPXF`, `chi2_index`, `mgb`, `fe5270`, `alpha_reference`, ...) that can be

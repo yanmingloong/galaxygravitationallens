@@ -194,13 +194,23 @@ def measure_population(spec: SdssSpectrum, sigma_tot: float, cap=None, prov=None
                 mh_map=float(labels[best, 1]),
                 alpha_reference=float((weights * labels[:, 2]).sum()) if ok else float("nan"),
                 mgb=float(values["Mgb5177"]), fe5270=float(values["Fe5270"]),
+                mgfe=float(lick.mgfe_prime(values)),
                 indices=values, index_err=dict(zip(names, err_idx.tolist())),
                 reason="" if ok else "chi2/index=%.0f, healthy range %.0f-%.0f"
                                     % (chi2_per_index, lo, hi))
 
 
 def assess(spec: SdssSpectrum, cap=None) -> dict:
-    """Run the capability layer's gate and return the verdict plus the [M/H] route."""
+    """Run the capability layer's gate and return the verdict plus the [M/H] route.
+
+    The gate is fed the **clean-pixel** coverage, not the wavelength range of the array, because
+    SDSS flags whole chunks (``NOSKY`` in particular) that must not enter a fit.  On single-fibre
+    SDSS spectra of lens galaxies that usually means the red end is masked, so ``verdict`` is
+    ``not_usable`` for a *full* analysis (the gate requires rest-frame 3850-7300 A, i.e. H-alpha).
+    That verdict says nothing about sigma or [M/H]: they are read off the 3400-5500 A range and
+    are reported through ``ok`` / ``mh_route`` / ``chi2_*``.  Read ``verdict`` as "can I do the
+    full analysis", and ``ok`` as "did these two numbers pass their own gates".
+    """
     cap = cap or load_capability()
     lo, hi = spec.coverage()          # observed frame: applicability de-redshifts internally
     snr = spec.snr_in_band()
@@ -226,12 +236,14 @@ def measure_lens(spec: SdssSpectrum, cap=None, prov=None, ages=None) -> dict:
     sigma = measure_sigma(spec, cap=cap, prov=prov, ages=ages)
     row = dict(name=spec.name, z=round(spec.z, 5), snr=round(gate["snr"], 1),
                vdisp_sdss=round(spec.vdisp, 1), verdict=gate["verdict"],
+               gate_blocker="; ".join(gate.get("blockers", [])),
                mh_route=gate["routes"]["[M/H]"]["route"],
                mh_zero_point=gate["routes"]["[M/H]"]["bias"],
                clean_fraction=round(spec.clean_fraction, 3),
                sigma_tot=float("nan"), sigma_intr=float("nan"), chi2_pPXF=float("nan"),
-               mh=float("nan"), alpha_reference=float("nan"),
+               mh=float("nan"), mh_map=float("nan"), alpha_reference=float("nan"),
                chi2_index=float("nan"), mgb=float("nan"), fe5270=float("nan"),
+               mgfe=float("nan"),
                ok=False, reason="")
     if not sigma["ok"]:
         row["reason"] = "sigma: %s" % sigma["reason"]
@@ -242,8 +254,10 @@ def measure_lens(spec: SdssSpectrum, cap=None, prov=None, ages=None) -> dict:
     pop = measure_population(spec, sigma["sigma_tot"], cap=cap, prov=prov, ages=ages)
     row["chi2_index"] = round(float(pop["chi2"]), 1) if "chi2" in pop else float("nan")
     if pop["idx_ok"]:
-        row.update(mh=round(pop["mh"], 2), alpha_reference=round(pop["alpha_reference"], 2),
-                   mgb=round(pop["mgb"], 2), fe5270=round(pop["fe5270"], 2), ok=True)
+        row.update(mh=round(pop["mh"], 2), mh_map=round(pop["mh_map"], 2),
+                   alpha_reference=round(pop["alpha_reference"], 2),
+                   mgb=round(pop["mgb"], 2), fe5270=round(pop["fe5270"], 2),
+                   mgfe=round(pop["mgfe"], 2), ok=True)
         if gate["routes"]["[M/H]"]["route"] != "lick_index":
             row["reason"] = "[M/H] via %s (zero point %+.2f)" % (
                 gate["routes"]["[M/H]"]["route"], gate["routes"]["[M/H]"]["bias"])

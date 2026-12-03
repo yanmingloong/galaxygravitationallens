@@ -176,6 +176,7 @@ row["sigma_tot"], row["mh"], row["verdict"]   # 224.4, 0.14, 'not_usable'
 | [M/H] 回落 | S/N < 10 或未覆盖 4211–5363 Å 时，能力层判 `full_spectrum`（零点 +0.19 dex），行内记录所用路线 |
 | α/Fe | **不报**（S/N 10–30 下未被约束）；只留 `alpha_reference` 备查 |
 | 失败 | 好像元不足、波段缺失、`χ²/指数 > 50` 一律置 NaN 并写原因，绝不给数 |
+| `verdict` 与 `ok` | `verdict` 是能力层对「**能不能做全谱分析**」的回答（它要求静止系 3850–7300 Å，即含 Hα）。SDSS 单光纤透镜谱的红端多被 `NOSKY` 标记，于是 `verdict` 显示 `not_usable`，而 σ 与 [M/H] 依旧可用。`ok` 回答的是「**这两个数过没过自己的闸门**」。`gate_blocker` 给出原因原文。 |
 
 `measure_lens()` 返回一行扁平字典（`ok`、`reason`、`verdict`、`mh_route`、`mh`、`sigma_tot`、
 `sigma_intr`、`chi2_pPXF`、`chi2_index`、`mgb`、`fe5270`、`alpha_reference` 等），可直接写 CSV。

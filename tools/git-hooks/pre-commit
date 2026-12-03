@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# 提交前闸门：把「仓库内只用仓库相对路径」变成判据。
+#
+#   1) 路径：tools/check_paths.py --baseline  只报新增，存量记在 .path_baseline.json
+#   2) 名字：tools/check_names.py --files     只查本次暂存的 .py（模块级先用后绑定）
+#
+# 装法（clone 后执行一次）：cp tools/git-hooks/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+# 绕过：git commit --no-verify（自己骗自己，不建议）
+set -u
+
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+cd "$ROOT" || exit 0
+
+PY="$(command -v python3 || true)"
+if [ -z "$PY" ]; then
+    echo "pre-commit: 找不到 python3，跳过检查（装好后用 git commit --amend --no-edit 补跑）" >&2
+    exit 0
+fi
+
+TMP="$(mktemp)"
+trap 'rm -f "$TMP"' EXIT
+
+# ── 1) 路径闸门 ──────────────────────────────────────────────
+if ! "$PY" tools/check_paths.py --root . --baseline >"$TMP" 2>&1; then
+    cat "$TMP"
+    echo ""
+    echo "pre-commit：路径闸门拦下。仓库内请用 Path(__file__) 推包内资源、用环境变量接外部数据；"
+    echo "            确实要保留的行加行尾注释  # path-ok: 理由"
+    exit 1
+fi
+
+# ── 2) 模块级先用后绑定（只查这次改的 .py）──────────────────
+files=()
+while IFS= read -r f; do
+    [ -n "$f" ] && [ -f "$f" ] && files+=("$f")
+done < <(git diff --cached --name-only --diff-filter=ACM -- '*.py')
+
+if [ ${#files[@]} -gt 0 ]; then
+    if ! "$PY" tools/check_names.py --files "${files[@]}" >"$TMP" 2>&1; then
+        cat "$TMP"
+        echo ""
+        echo "pre-commit：check_names 拦下。多半是 bootstrap import 落在了使用它的代码后面；"
+        echo "            把它挪到文件顶部、所有使用之前。"
+        exit 1
+    fi
+fi
+
+exit 0

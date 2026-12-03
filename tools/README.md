@@ -51,3 +51,16 @@ python tools/check_names.py --root /path/to/project --exclude '*learning*' --exc
 2. A bootstrap import inserted after "the last import in the file" lands below the code that
    uses it whenever a later `import` exists (e.g. a hand-added `import os` near the bottom).
    `check_names.py` catches it statically; `py_compile` does not.
+
+## Optional: make it a commit gate
+
+The hook lives in `tools/git-hooks/pre-commit` (git does not version `.git/hooks`, so it needs one copy
+inside the repo). Install once per clone:
+
+```bash
+cp tools/git-hooks/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+```
+
+It runs `check_paths.py --baseline` (fails only on **new** findings; existing debt is recorded in
+`.path_baseline.json`) and `check_names.py --files` on the staged `.py` files only, so a commit costs
+about a second. `git commit --no-verify` bypasses it — that is self-deception, not a fix.

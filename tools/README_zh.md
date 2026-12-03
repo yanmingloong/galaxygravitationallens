@@ -47,3 +47,15 @@ python tools/check_names.py --root /path/to/project --exclude '*learning*' --exc
    `path_rewrite.py` 会检测尾斜杠并输出 `str(P(...)) + "/"`。
 2. bootstrap import 若插在"文件里最后一个 import"之后，一旦后面还有 import（比如手工补的
    `import os`），它就会落在使用者下方。`check_names.py` 能静态抓到，`py_compile` 抓不到。
+
+## 可选：把它变成提交闸门
+
+钩子脚本放在 `tools/git-hooks/pre-commit`（git 不版本化 `.git/hooks`，所以仓库里留一份）。每个 clone 装一次：
+
+```bash
+cp tools/git-hooks/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+```
+
+它跑两件事：`check_paths.py --baseline`（只对**新增**违规报错，存量记在 `.path_baseline.json`），
+以及 `check_names.py --files` 只查本次暂存的 `.py`。一次提交约 1 秒。
+`git commit --no-verify` 能绕过，但那是骗自己，不是修好。

@@ -55,7 +55,7 @@ def test_check_names_flags_module_level_unbound(tmp_path):
 def test_check_paths_flags_hardcoded_path(tmp_path):
     proj = tmp_path / "proj"
     (proj / "pkg").mkdir(parents=True)
-    (proj / "pkg" / "bad.py").write_text("BASE = '/mnt/d/somewhere/data'\n", encoding="utf-8")
+    (proj / "pkg" / "bad.py").write_text("BASE = '/mnt/d/somewhere/data'\n", encoding="utf-8")  # path-ok: 测试用例，故意构造违规字符串作为输入
     r = subprocess.run([sys.executable, os.path.join(TOOLS, "check_paths.py"), "--root", str(proj)],
                        capture_output=True, text=True)
     assert r.returncode == 1
@@ -66,7 +66,7 @@ def test_check_paths_sbatch_is_exempt_but_reported(tmp_path):
     proj = tmp_path / "proj"
     proj.mkdir()
     (proj / "run.slurm").write_text(
-        "#!/bin/bash\n#SBATCH --output=/home/u/out/%j.out\necho hi\n", encoding="utf-8")
+        "#!/bin/bash\n#SBATCH --output=/home/u/out/%j.out\necho hi\n", encoding="utf-8")  # path-ok: 测试用例，故意构造违规字符串作为输入
     r = subprocess.run([sys.executable, os.path.join(TOOLS, "check_paths.py"), "--root", str(proj)],
                        capture_output=True, text=True)
     assert r.returncode == 0
@@ -76,7 +76,7 @@ def test_check_paths_sbatch_is_exempt_but_reported(tmp_path):
 def test_check_paths_pathignore_and_inline_exemption(tmp_path):
     proj = tmp_path / "proj"
     (proj / "vendor").mkdir(parents=True)
-    (proj / "vendor" / "v.py").write_text("X = '/mnt/d/v'\n", encoding="utf-8")
+    (proj / "vendor" / "v.py").write_text("X = '/mnt/d/v'\n", encoding="utf-8")  # path-ok: 测试用例，故意构造违规字符串作为输入
     (proj / "mine.py").write_text("Y = '/mnt/d/y'  # path-ok: 示例\n", encoding="utf-8")
     (proj / ".pathignore").write_text("vendor/**   # 第三方原样拷贝\n", encoding="utf-8")
     r = subprocess.run([sys.executable, os.path.join(TOOLS, "check_paths.py"), "--root", str(proj)],
@@ -101,7 +101,7 @@ def test_path_rewrite_merges_multiline_concatenation():
 
 def test_path_rewrite_custom_expr():
     pr = _load("path_rewrite")
-    out, _ = pr.rewrite_text('OUT = Path("/home/u/x/y")\n', base="/home/u", expr="CLUSTER_HOME")
+    out, _ = pr.rewrite_text('OUT = Path("/home/u/x/y")\n', base="/home/u", expr="CLUSTER_HOME")  # path-ok: 测试用例，故意构造违规字符串作为输入
     assert '(CLUSTER_HOME / "x/y")' in out
     compile(out, "<t>", "exec")
 

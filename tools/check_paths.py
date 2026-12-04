@@ -129,6 +129,35 @@ def iter_files(root):
             yield path
 
 
+def _code_part(line, ext):
+    """去掉行尾注释：规则 C 只关心代码里真的拿仓库名当路径的地方，注释里的说明不算。"""
+    if ext not in (".py", ".sh", ".slurm", ".toml", ".cfg", ".ini", ".yaml", ".yml"):
+        return line
+    out, quote = [], None
+    for ch in line:
+        if quote:
+            out.append(ch)
+            if ch == quote:
+                quote = None
+            continue
+        if ch in "\"'":
+            quote = ch
+            out.append(ch)
+            continue
+        if ch == "#":
+            break
+        out.append(ch)
+    return "".join(out)
+
+
+def _in_url(code, pos):
+    """匹配点是否属于 URL（回看到最近的引号/空白/括号，看这一段里有没有 ://）。"""
+    j = pos
+    while j > 0 and code[j - 1] not in "\"' \t(=":
+        j -= 1
+    return "://" in code[j:pos]
+
+
 def check_file(path, root, strict_docs):
     ext = os.path.splitext(path)[1].lower()
     is_doc = ext in (".md", ".cff")
@@ -165,8 +194,9 @@ def check_file(path, root, strict_docs):
                 if m:
                     findings.append(("WARN", "B 多层相对跳转", lineno, m.group(0), stripped))
 
-                m = PAT_SIBLING.search(line) if not is_doc else None
-                if m and not ENV_HINT.search(line):
+                code = _code_part(line, ext)
+                m = PAT_SIBLING.search(code) if not is_doc else None
+                if m and not ENV_HINT.search(code) and not _in_url(code, m.start()):
                     findings.append(("WARN", "C 跨仓引用未走环境变量", lineno, m.group(0), stripped))
     except OSError:
         return []

@@ -110,3 +110,29 @@ def test_bootstrap_order_detects_late_import():
     pr = _load("path_rewrite")
     assert pr.bootstrap_order('x = P("a")\nfrom projroot import P\n') == (2, 1, "P")
     assert pr.bootstrap_order('from projroot import P\nx = P("a")\n') is None
+
+def _scan(tmp_path, name, text):
+    (tmp_path / name).write_text(text, encoding="utf-8")
+    r = subprocess.run([sys.executable, os.path.join(TOOLS, "check_paths.py"), "--root", str(tmp_path)],
+                       capture_output=True, text=True)
+    return r.returncode, r.stdout
+
+
+def test_rule_c_ignores_repo_url(tmp_path):
+    """仓库地址里的仓库名不是跨仓路径引用（pyproject 的 Bug Tracker 行就这样被误判过）。"""
+    rc, out = _scan(tmp_path, "pyproject.toml",
+                    '[project.urls]\n"Bug Tracker" = "https://gitee.com/someone/galaxygravitationallens/issues"\n')
+    assert rc == 0 and "C 跨仓引用" not in out
+
+
+def test_rule_c_ignores_comment(tmp_path):
+    """注释里的说明 (`# galaxygravitationallens/`) 不是代码里的跨仓引用。"""
+    rc, out = _scan(tmp_path, "m.py",
+                    'from pathlib import Path\n'
+                    'repo = Path(__file__).resolve().parents[3]   # galaxygravitationallens/\n')  # path-ok: 测试用例，故意构造仓库名作为输入
+    assert rc == 0 and "C 跨仓引用" not in out
+
+
+def test_rule_c_flags_real_relative_cross_repo(tmp_path):
+    rc, out = _scan(tmp_path, "m.py", 'SRC = Path("../galaxygravitationallens/src")\n')  # path-ok: 测试用例，故意构造仓库名作为输入
+    assert "C 跨仓引用" in out

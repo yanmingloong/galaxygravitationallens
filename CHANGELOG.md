@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Added
 
 - **`tools/check_repo_rules.py` + hook item 3** (2026-12-05): two meta-rules that fail silently when broken. An allowlist `.gitignore` (`*` first line) without `!*/` disables every `!*.py`-style rule, because git never descends into an excluded directory — the repo looks clean while new data becomes trackable. And `*.csv`/`*.tsv`/`*.dat` written as `text` lets git normalise line endings, changing the bytes that idempotency keys hash, so every rerun is judged "the input changed". The checker fails on both, warns (only) for repositories still on a blacklist, and is wired into the pre-commit hook as item 3. Tests: 4 new cases in `tests/test_path_guards.py` (17 total).

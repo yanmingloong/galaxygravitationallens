@@ -1,6 +1,6 @@
 # 路径闸门 —— 找出、列清、批量改写硬编码的本机路径
 
-四个只依赖标准库的小脚本，把"不要写死路径"从约定变成可执行判据。它们是在清掉一个
+五个只依赖标准库的小脚本，把两条约定——"不要写死路径"、"ignore/attributes 配置必须真的生效"——变成可执行判据。它们是在清掉一个
 47 GB 研究项目里 579 处硬编码路径时写出来的，放在这里是为了同一套代码能指向任何仓库。
 
 | 脚本 | 作用 | 退出码 |
@@ -9,6 +9,7 @@
 | `path_debt_report.py` | 把 A 类命中按性质分批（S1–S9：项目根、`.slurm`、集群 home、旧工作目录、conda 解释器……）并导出 CSV 工作单 | 0 |
 | `path_rewrite.py` | 把项目根字面量改写成 `P("rel")`；`--base/--expr` 可换成其它根（如 `CLUSTER_HOME / "rel"`）。默认 dry-run、逐条日志、改完编译、查未定义名与 bootstrap 顺序 | 0 / 1 |
 | `check_names.py` | 静态检查"模块级先用后绑定"——`py_compile` 看不见的 `NameError`（bootstrap import 被插到文件末尾就是这类） | 0 干净 / 1 有先使用后绑定 |
+| `check_repo_rules.py` | `.gitignore`/`.gitattributes` 的元规则：白名单（首行 `*`）缺 `!*/` 会让所有类型规则静默失效；`*.csv` 写成 `text` 而不是 `-text` 会破坏内容哈希幂等键 | 0 通过 / 1 失败 |
 
 ## 用法
 
@@ -56,6 +57,8 @@ python tools/check_names.py --root /path/to/project --exclude '*learning*' --exc
 cp tools/git-hooks/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
 ```
 
-它跑两件事：`check_paths.py --baseline`（只对**新增**违规报错，存量记在 `.path_baseline.json`），
-以及 `check_names.py --files` 只查本次暂存的 `.py`。一次提交约 1 秒。
+它跑三件事：`check_paths.py --baseline`（只对**新增**违规报错，存量记在 `.path_baseline.json`）、
+`check_names.py --files`（只查本次暂存的 `.py`）、以及 `check_repo_rules.py`（白名单要含 `!*/`、
+`*.csv` 必须是 `-text`）。一次提交约 1 秒。第三项对仍用黑名单 `.gitignore` 的仓库只打印 `[warn]`，
+只有当仓库自称白名单时才失败，所以接入没有悬崖。
 `git commit --no-verify` 能绕过，但那是骗自己，不是修好。

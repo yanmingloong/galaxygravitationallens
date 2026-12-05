@@ -1,7 +1,8 @@
 # Path guards — find, list, and rewrite hard-coded local paths
 
-Four small, dependency-free scripts (stdlib only) that turn "don't hard-code paths"
-from a convention into an executable gate. They were written while cleaning 579
+Five small, dependency-free scripts (stdlib only) that turn two conventions —
+"don't hard-code paths" and "the ignore/attributes setup must actually work" —
+into executable gates. They were written while cleaning 579
 hard-coded paths out of a 47 GB research project, and are kept here so the same code
 can be pointed at any repository.
 
@@ -11,6 +12,7 @@ can be pointed at any repository.
 | `path_debt_report.py` | Classifies every A-class hit into batches (S1–S9: project root, `.slurm`, cluster home, old workdir, conda interpreter, …) and emits a CSV worklist | 0 |
 | `path_rewrite.py` | Rewrites project-root literals into `P("rel")` (or `EXPR / "rel"` with `--base/--expr`). Dry-run by default, per-line log, runs `py_compile`, checks undefined names and bootstrap order | 0 / 1 |
 | `check_names.py` | Static check for module-level *use before binding* — the `NameError` class that `py_compile` cannot see (a bootstrap import inserted at the bottom of a file) | 0 clean / 1 used-before-binding |
+| `check_repo_rules.py` | Meta-rules for `.gitignore`/`.gitattributes`: an allowlist (`*` first) without `!*/` silently disables every type rule; `*.csv` written as `text` instead of `-text` breaks content-hash idempotency keys | 0 pass / 1 fail |
 
 ## Usage
 
@@ -33,6 +35,10 @@ python tools/path_rewrite.py --base /home/clusteruser --expr CLUSTER_HOME --appl
 
 # names: catch use-before-binding (exclude vendored trees to keep the exit code meaningful)
 python tools/check_names.py --root /path/to/project --exclude '*learning*' --exclude '*vendor*'
+
+# repository meta-rules (also part of the pre-commit hook)
+python tools/check_repo_rules.py --root .          # [ok] / [warn] / [FAIL]
+python tools/check_repo_rules.py --root . --json
 ```
 
 ## Conventions the gate encodes
@@ -61,6 +67,9 @@ inside the repo). Install once per clone:
 cp tools/git-hooks/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
 ```
 
-It runs `check_paths.py --baseline` (fails only on **new** findings; existing debt is recorded in
-`.path_baseline.json`) and `check_names.py --files` on the staged `.py` files only, so a commit costs
-about a second. `git commit --no-verify` bypasses it — that is self-deception, not a fix.
+It runs three things — `check_paths.py --baseline` (fails only on **new** findings; existing debt is
+recorded in `.path_baseline.json`), `check_names.py --files` on the staged `.py` files only, and
+`check_repo_rules.py` (allowlist needs `!*/`; `*.csv` must be `-text`) — so a commit costs about a
+second. The third one prints a `[warn]` for repositories still on a blacklist `.gitignore` and only
+fails once a repo calls itself an allowlist, so adopting it is not a cliff.
+`git commit --no-verify` bypasses it — that is self-deception, not a fix.

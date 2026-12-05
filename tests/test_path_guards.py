@@ -136,3 +136,37 @@ def test_rule_c_ignores_comment(tmp_path):
 def test_rule_c_flags_real_relative_cross_repo(tmp_path):
     rc, out = _scan(tmp_path, "m.py", 'SRC = Path("../galaxygravitationallens/src")\n')  # path-ok: 测试用例，故意构造仓库名作为输入
     assert "C 跨仓引用" in out
+
+# ── tools/check_repo_rules.py：仓库元规则 ────────────────────────────────────
+
+def _repo_rules(tmp_path, gitignore=None, gitattributes=None):
+    if gitignore is not None:
+        (tmp_path / ".gitignore").write_text(gitignore, encoding="utf-8")
+    if gitattributes is not None:
+        (tmp_path / ".gitattributes").write_text(gitattributes, encoding="utf-8")
+    r = subprocess.run([sys.executable, os.path.join(TOOLS, "check_repo_rules.py"),
+                        "--root", str(tmp_path)], capture_output=True, text=True)
+    return r.returncode, (r.stdout + r.stderr)
+
+
+def test_allowlist_without_traversal_fails(tmp_path):
+    """首行 `*` 却没有 `!*/`：类型放行不会生效（git 不进被排除的目录）。"""
+    rc, out = _repo_rules(tmp_path, "*\n!*.py\n", "*.csv -text\n")
+    assert rc == 1 and "!*/" in out
+
+
+def test_allowlist_with_traversal_passes(tmp_path):
+    rc, out = _repo_rules(tmp_path, "*\n!*/\n!*.py\n", "*.csv -text\n")
+    assert rc == 0 and "[ok]" in out
+
+
+def test_hashed_input_written_as_text_fails(tmp_path):
+    """CSV 被归一化 = 字节变了 = 幂等键的内容哈希变了，所以必须 -text。"""
+    rc, out = _repo_rules(tmp_path, "*\n!*/\n", "*.csv text eol=lf\n")
+    assert rc == 1 and "-text" in out
+
+
+def test_blacklist_only_warns(tmp_path):
+    """还没迁成白名单的仓只给 warn，不阻塞（迁移是可选政策）。"""
+    rc, out = _repo_rules(tmp_path, "__pycache__/\n*.tar\n", "* text=auto\n*.csv -text\n")
+    assert rc == 0 and "warn" in out

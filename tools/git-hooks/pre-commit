@@ -3,6 +3,7 @@
 #
 #   1) 路径：tools/check_paths.py --baseline  只报新增，存量记在 .path_baseline.json
 #   2) 名字：tools/check_names.py --files     只查本次暂存的 .py（模块级先用后绑定）
+#   3) 元规则：tools/check_repo_rules.py       .gitignore 白名单是否含 !*/、CSV/TSV 是否 -text
 #
 # 装法（clone 后执行一次）：cp tools/git-hooks/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
 # 绕过：git commit --no-verify（自己骗自己，不建议）
@@ -44,5 +45,18 @@ if [ ${#files[@]} -gt 0 ]; then
         exit 1
     fi
 fi
+
+# ── 3) 仓库元规则（.gitignore 白名单 / 被哈希输入的 -text）────────────
+# 这两条都属于"写错了不报错"：缺 !*/ 时类型放行整个失效；CSV 写成 text 时
+# 行尾转换会改变字节、让幂等键的内容哈希失效。所以放在写入前拦。
+if ! "$PY" tools/check_repo_rules.py --root . >"$TMP" 2>&1; then
+    cat "$TMP"
+    echo ""
+    echo "pre-commit：仓库元规则拦下。"
+    echo "  · .gitignore 首行是 '*' 却没有 '!*/' → 类型放行不生效（git 不进被排除的目录）"
+    echo "  · .gitattributes 把 *.csv/*.tsv 写成 text → 行尾转换毁掉幂等键哈希（应为 -text）"
+    exit 1
+fi
+cat "$TMP" >&2      # warn 也要让人看见（黑名单仓会打印一条 warn）
 
 exit 0

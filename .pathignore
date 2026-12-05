@@ -1,0 +1,6 @@
+# .pathignore — 目录级豁免（glob + 理由）
+#
+# 只放"必须引用路径"的说明文件；代码不豁免。
+
+tools/README.md      # 重定向说明：列出符号链接指向 ../../devtools/devtools/ 的表格
+tools/README_zh.md   # 同上（中文）

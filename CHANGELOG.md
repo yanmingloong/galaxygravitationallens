@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-05
+
+_First tagged release. Nothing has been changed since: everything below is what 0.1.0 contains._
+
+
+
 ### Added
 
 - **Path guards under `tools/`** (2026-12-04): four stdlib-only scripts that make "no hard-coded paths" an executable gate. `check_paths.py` (rules A/B/C, `--baseline` for adopt-gradually, `.pathignore` + inline `# path-ok` exemptions, `#SBATCH` lines exempted and counted), `path_debt_report.py` (batches A-class hits into S1-S9 + CSV worklist), `path_rewrite.py` (dry-run rewrites to `P("rel")` or `EXPR / "rel"`, keeps trailing slashes, merges multi-line literals, compiles and audits after each edit) and `check_names.py` (static module-level "use before binding" — the `NameError` that `py_compile` cannot see). Written while clearing 579 hard-coded paths from a 47 GB research project; `--root` makes them usable on any tree. Tests: `tests/test_path_guards.py` (10 cases).

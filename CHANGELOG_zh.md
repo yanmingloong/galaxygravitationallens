@@ -8,6 +8,12 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-05
+
+_首个打 tag 的版本。以下内容即 0.1.0 包含的全部变更。_
+
+
+
 ### 新增
 
 - **`tools/` 下的路径闸门**（2026-12-04）：四个只依赖标准库的脚本，把"不写死路径"变成可执行判据。`check_paths.py`（A/B/C 三类规则，`--baseline` 支持渐进采用，`.pathignore` 与行内 `# path-ok` 两层豁免，`#SBATCH` 行豁免并单独计数）、`path_debt_report.py`（把 A 类命中分成 S1–S9 批次并导出 CSV 工作单）、`path_rewrite.py`（默认 dry-run 改写成 `P("rel")` 或 `EXPR / "rel"`，保留尾斜杠、合并跨行字面量、改完自动编译与体检）、`check_names.py`（静态查模块级"先用后绑定"，即 `py_compile` 看不见的 `NameError`）。产生于清理一个 47 GB 研究项目里 579 处硬编码路径的过程；`--root` 使其可用于任意目录树。测试：`tests/test_path_guards.py`（10 项）。

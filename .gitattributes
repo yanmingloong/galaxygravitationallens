@@ -1,0 +1,22 @@
+# 统一换行：跨 WSL / Windows 编辑时，仓库里永远是 LF
+* text=auto eol=lf
+
+# 被哈希 / 被逐字节比对的输入：绝不转换换行
+#   理由：幂等键是内容哈希，CRLF/LF 差异会让"输入没变"被误判成"输入变了"
+*.csv -text
+*.tsv -text
+*.dat -text
+
+# 二进制：不 diff、不做行尾转换
+*.fits binary
+*.fit binary
+*.npz binary
+*.npy binary
+*.h5 binary
+*.hdf5 binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.pdf binary
+*.gz binary
+*.tar binary

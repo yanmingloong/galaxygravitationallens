@@ -1,9 +1,6 @@
-[
- ".github/skills/galaxylens-pipeline/SKILL.md|90|/home/longym/",
- "tools/README.md|10|../../",
- "tools/README.md|10|C:\\Users\\...`)",
- "tools/README.md|41|../../",
- "tools/README_zh.md|39|../../",
- "tools/README_zh.md|8|../../",
- "tools/README_zh.md|8|C:\\Users\\...`\uff09\u4ee3\u7801\u91cc\u662f"
-]
+{
+ "version": 2,
+ "counts": {
+  ".github/skills/galaxylens-pipeline/SKILL.md|A 硬编码本机路径|WARN|/home/longym/": 1
+ }
+}
